@@ -103,13 +103,18 @@ Copilot のコード・ドキュメントレビューは有用ですが、すべ
 
 ### 1. Copilot レビューの取得
 
+インラインコメントの本文・ファイル・行番号を取得するため、PR コメント API を使用：
+
 ```bash
-gh pr view <PR番号> --json reviews
+gh api repos/{owner}/{repo}/pulls/{number}/comments --paginate \
+  --jq '.[] | select(.user.login == "copilot-pull-request-reviewer") | {body: .body, path: .path, line: .line, position: .position}'
 ```
 
-以下のフィールドから Copilot レビューを特定：
-- `author.login` = `copilot-pull-request-reviewer`
-- `state` = `COMMENTED` （最新のレビュー）
+以下の条件を満たすコメントが対象：
+- `user.login` = `copilot-pull-request-reviewer`
+- `body` : 指摘の本文（インラインコメント）
+- `path` : 対象ファイルパス
+- `line` : コメント行番号
 
 ### 2. 指摘の抽出と整理
 
@@ -124,20 +129,20 @@ gh pr view <PR番号> --json reviews
 各指摘に対して以下の質問に回答：
 
 ```
-1. 実装上の実際の問題がありますか？
-   → Yes → 適切
-   
-2. セキュリティ・信頼性上の懸念がありますか？
-   → Yes → 適切
-   
-3. ドキュメント/機能の完全性に不足がありますか？
-   → Yes → 適切
-   
-4. ベストプラクティスに従っていないですか？
-   → Yes → 適切
-   
-5. プロジェクト方針と矛盾していますか？
+1. プロジェクト方針(.github/copilot-instructions.md)と矛盾していますか？
    → Yes → 不適切
+   
+2. 実装上の実際の問題がありますか？
+   → Yes → 適切
+   
+3. セキュリティ・信頼性上の懸念がありますか？
+   → Yes → 適切
+   
+4. ドキュメント/機能の完全性に不足がありますか？
+   → Yes → 適切
+   
+5. ベストプラクティスに従っていないですか？
+   → Yes → 適切
    
 6. 判定が確実でない部分がありますか？
    → Yes → 要確認（ユーザーに質問）

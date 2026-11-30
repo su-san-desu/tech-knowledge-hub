@@ -10,15 +10,16 @@
 # 現在のブランチからPR番号を特定
 git rev-parse --abbrev-ref HEAD  # e.g., feature/12_add-commit-message-skill
 
-# gh CLIでPRを検索
-gh pr list --state open --json number,title,headRefName | \
-  jq '.[] | select(.headRefName == "<current-branch>") | .number'
+# gh CLIでPRを検索（--head で現在のブランチに対応するPRだけを取得）
+CURRENT_BRANCH=$(git rev-parse --abbrev-ref HEAD)
+gh pr list --repo {owner}/{repo} --head "$CURRENT_BRANCH" --state open --json number --jq '.[0].number'
 ```
 
 PR番号が特定できたら、レビュー情報を取得：
 
 ```bash
-gh pr view <PR番号> --json reviews,comments
+gh api repos/{owner}/{repo}/pulls/{number}/comments --paginate \
+  --jq '.[] | select(.user.login == "copilot-pull-request-reviewer") | {body: .body, path: .path, line: .line}'
 ```
 
 ### ステップ 2: Copilot レビューの抽出
@@ -63,6 +64,9 @@ gh pr view <PR番号> --json reviews,comments
 
 ```
 判定(issue):
+  if プロジェクト方針(.github/copilot-instructions.md)と矛盾している:
+    return "不適切" with reason "プロジェクト方針との矛盾"
+  
   if 実装上の実際の問題がある:
     return "適切" with reason "実装上の問題"
   
@@ -74,9 +78,6 @@ gh pr view <PR番号> --json reviews,comments
   
   if ベストプラクティスに従っていない:
     return "適切" with reason "ベストプラクティス"
-  
-  if プロジェクト方針(.github/copilot-instructions.md)と矛盾している:
-    return "不適切" with reason "プロジェクト方針との矛盾"
   
   if 判定が確実でない:
     return "要確認" with questions [...]
