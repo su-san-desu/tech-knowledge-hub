@@ -40,13 +40,14 @@ Copilot のコード・ドキュメントレビューは有用ですが、すべ
 ### 実行手順
 
 1. **skillを呼び出す**
+   Copilot のチャットで、スキルのスラッシュコマンドとして呼び出す（prompt ファイルは使用しない）：
    ```
    /evaluate-copilot-review
    ```
 
 2. **自動処理**
    - 現在のブランチに関連するPR を特定
-   - Copilot レビュー（`copilot-pull-request-reviewer` からのコメント）を取得
+   - Copilot レビュー（PR コメント API で `user.login` が `Copilot` のインラインコメント）を取得
    - 各指摘を判定基準に基づいて評価
 
 3. **判定結果の確認**
@@ -77,7 +78,7 @@ Copilot のコード・ドキュメントレビューは有用ですが、すべ
 
 ### 🔴 不適切と判定する指摘
 
-以下のいずれかに当てはまる指摘は修正の必要がないもとして判定：
+以下のいずれかに当てはまる指摘は修正の必要がないものとして判定：
 
 - **コンテキストの誤解**：プロジェクト方針や背景を理解していない指摘
 - **プロジェクト方針との矛盾**：`.github/copilot-instructions.md` に明記された方針と異なる指摘
@@ -107,11 +108,11 @@ Copilot のコード・ドキュメントレビューは有用ですが、すべ
 
 ```bash
 gh api repos/{owner}/{repo}/pulls/{number}/comments --paginate \
-  --jq '.[] | select(.user.login == "copilot-pull-request-reviewer") | {body: .body, path: .path, line: .line, position: .position}'
+  --jq '.[] | select(.user.login == "Copilot") | {body: .body, path: .path, line: .line, position: .position}'
 ```
 
 以下の条件を満たすコメントが対象：
-- `user.login` = `copilot-pull-request-reviewer`
+- `user.login` = `Copilot`（インラインコメントでの値。`pulls/{number}/reviews` では `copilot-pull-request-reviewer[bot]`）
 - `body` : 指摘の本文（インラインコメント）
 - `path` : 対象ファイルパス
 - `line` : コメント行番号
@@ -159,7 +160,7 @@ gh api repos/{owner}/{repo}/pulls/{number}/comments --paginate \
 
 例：
 ```
-## 指摘：存在しないファイルへの参照
+## 指摘：commit-rules.md への参照パスの誤り
 
 **判定**: 🟢 適切（ドキュメント完全性）
 

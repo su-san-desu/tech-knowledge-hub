@@ -19,19 +19,20 @@ PR番号が特定できたら、レビュー情報を取得：
 
 ```bash
 gh api repos/{owner}/{repo}/pulls/{number}/comments --paginate \
-  --jq '.[] | select(.user.login == "copilot-pull-request-reviewer") | {body: .body, path: .path, line: .line}'
+  --jq '.[] | select(.user.login == "Copilot") | {body: .body, path: .path, line: .line}'
 ```
 
 ### ステップ 2: Copilot レビューの抽出
 
-取得したJSONから以下の条件を満たすレビューを抽出：
+取得したJSONから以下の条件を満たすインラインコメントを抽出：
 
 ```json
 {
-  "author": {
-    "login": "copilot-pull-request-reviewer"
+  "user": {
+    "login": "Copilot"
   },
-  "state": "COMMENTED",
+  "path": ".github/skills/.../SKILL.md",
+  "line": 42,
   "body": "..レビューコメント..."
 }
 ```
@@ -151,7 +152,7 @@ ask_user:
 
 **指摘内容:**
 ```
-存在しない commit-rules.md への参照を修正する
+commit-rules.md への参照パスを修正する
 SKILL.md が commit-rules.md を参照しているが、
 現在のリポジトリにはこのファイルが存在する。
 参照方法を修正する必要がある。
@@ -160,7 +161,7 @@ SKILL.md が commit-rules.md を参照しているが、
 **判定フロー:**
 1. ファイルは存在するか？→ Yes, `commit-rules.md` は存在
 2. 参照が正しいか？→ No, 相対パスが不正
-3. ドキュメント完全性に不足がるか？→ Yes
+3. ドキュメント完全性に不足があるか？→ Yes
 4. プロジェクト方針と矛盾？→ No
 5. **判定**: 🟢 適切（ドキュメント完全性）
 
