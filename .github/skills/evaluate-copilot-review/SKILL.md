@@ -40,7 +40,7 @@ Copilot のコード・ドキュメントレビューは有用ですが、すべ
 ### 実行手順
 
 1. **skillを呼び出す**
-   Copilot のチャットで、スキルのスラッシュコマンドとして呼び出す（prompt ファイルは使用しない）：
+   Copilot のチャットでスキルのスラッシュコマンドを実行：
    ```
    /evaluate-copilot-review
    ```
@@ -116,6 +116,19 @@ gh api repos/{owner}/{repo}/pulls/{number}/comments --paginate \
 - `body` : 指摘の本文（インラインコメント）
 - `path` : 対象ファイルパス
 - `line` : コメント行番号
+
+以下は実際のコメント JSON の例です：
+
+```json
+{
+  "user": {
+    "login": "Copilot"
+  },
+  "path": ".github/skills/evaluate-copilot-review/SKILL.md",
+  "line": 42,
+  "body": "指摘の本文がここに入ります"
+}
+```
 
 ### 2. 指摘の抽出と整理
 
@@ -224,7 +237,8 @@ After:
 
 **input:**
 ```
-skillを呼び出す：/evaluate-copilot-review
+skillを呼び出す：
+/evaluate-copilot-review
 ```
 
 **処理フロー:**
