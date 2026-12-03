@@ -19,7 +19,7 @@ PR番号が特定できたら、レビュー情報を取得：
 
 ```bash
 gh api repos/{owner}/{repo}/pulls/{number}/comments --paginate \
-  --jq '.[] | select(.user.login == "Copilot") | {body: .body, path: .path, line: .line}'
+  --jq '.[] | select(.user.login == "Copilot") | {id: .id, body: .body, path: .path, line: .line}'
 ```
 
 ### ステップ 2: Copilot レビューの抽出
@@ -31,6 +31,7 @@ gh api repos/{owner}/{repo}/pulls/{number}/comments --paginate \
   "user": {
     "login": "Copilot"
   },
+  "id": 123456789,
   "path": ".github/skills/.../SKILL.md",
   "line": 42,
   "body": "..レビューコメント..."
@@ -56,6 +57,7 @@ gh api repos/{owner}/{repo}/pulls/{number}/comments --paginate \
 - **title**: 指摘のタイトル
 - **severity**: 重要度（High / Medium / Low）
 - **description**: 詳細な説明
+- **comment_id**: 返信対象のレビューコメントID
 - **file_path**: 影響を受けるファイル（あれば）
 - **line_number**: 行番号（あれば）
 
@@ -129,7 +131,39 @@ gh api repos/{owner}/{repo}/pulls/{number}/comments --paginate \
 # → .github/copilot-instructions.md のルールを遵守
 ```
 
-### ステップ 7: 要確認項目への対応
+### ステップ 7: 修正済みコメントへの返信と解決
+
+修正がPRに反映されていることを確認してから行う。ローカルに修正があるだけでPRに反映されていない場合は返信・解決を保留し、pushは行わない。
+
+1. REST APIから取得したレビューコメントの `id` と、GraphQLの `reviewThreads` 内のコメント `databaseId` を照合して対象スレッドを特定する。パス、本文、行も照合し、一意に特定できない場合は停止する。スレッドが複数ページにわたる場合はページングして検索する。
+2. 返信文と対象スレッドをユーザーに提示し、返信・解決の明示的な承認を得る。
+3. 承認後、`addPullRequestReviewThreadReply` mutationで該当スレッドへ返信する。
+4. 返信成功を確認してから `resolveReviewThread` mutationを実行し、返却された `isResolved` が `true` であることを確認する。
+5. 返信に失敗した場合は解決しない。返信後に解決が失敗した場合は、返信済み・未解決であることを報告する。成否が不明な操作を確認せずに繰り返さない。
+6. 不適切または要確認の指摘、修正していない指摘は返信・解決しない。
+
+```graphql
+mutation($threadId: ID!, $body: String!) {
+  addPullRequestReviewThreadReply(input: {
+    pullRequestReviewThreadId: $threadId
+    body: $body
+  }) {
+    comment { id url }
+  }
+}
+```
+
+```graphql
+mutation($threadId: ID!) {
+  resolveReviewThread(input: { threadId: $threadId }) {
+    thread { isResolved }
+  }
+}
+```
+
+GitHub上の操作名は「Resolve conversation」。返信・解決はいずれもGitHub上の状態を変更するため、ユーザー承認後にのみ実行する。
+
+### ステップ 8: 要確認項目への対応
 
 判定が「要確認」の場合、ユーザーに質問：
 
@@ -242,7 +276,8 @@ PowerShell では以下のようにエスケープしてください：
 6. **結果の報告** → ユーザーに分かりやすく提示
 7. **修正実行の確認** → ユーザーの明示的な許可を得る
 8. **修正の実行** → edit/create ツールで変更を適用
-9. **git操作は実行しない** → `git add` / `git commit` / `git push` をユーザーが実行するまで待つ
+9. **PR反映後のコメント処理** → ユーザー承認後に返信し、該当スレッドを解決して結果を確認
+10. **git操作は実行しない** → `git add` / `git commit` / `git push` をユーザーが実行するまで待つ
 
 ## エラーハンドリング
 
@@ -253,6 +288,10 @@ PowerShell では以下のようにエスケープしてください：
 | ファイルが見つからない | 「修正対象ファイルが見つかりません。ファイルパスを確認してください」と報告 |
 | ユーザーが修正を拒否 | 「修正をスキップしました」と報告 |
 | ユーザーが入力を中止 | 「キャンセルしました」と報告 |
+| 修正がPRに未反映 | 返信・解決を保留し、PRへの反映が必要と報告 |
+| レビューコメントのスレッドを特定できない | 返信・解決を行わず、特定できない理由を報告 |
+| 返信に失敗 | スレッドを解決せず、失敗内容を報告 |
+| 返信後の解決に失敗 | 返信済み・未解決であることを報告し、状態を確認してから対応 |
 
 ## 注意事項の実装
 

@@ -1,6 +1,6 @@
 ---
 name: evaluate-copilot-review
-description: PR後のCopilotからのレビュー指摘に対して、各指摘の適切性を判定し、適切なものは修正対応を行う。
+description: PR後のCopilot指摘を評価し、承認後に修正して、対応済みの指摘へ返信・解決する。
 ---
 
 # Copilot レビュー評価・対応
@@ -28,6 +28,9 @@ Copilot のコード・ドキュメントレビューは有用ですが、すべ
 4. **要確認項目の取り扱い**：
    - 判断に迷う指摘はユーザーに質問して確認
    - 意思決定はユーザーに委ねる
+
+5. **修正済み指摘への対応**：
+   - 修正がPRに反映された後、ユーザーの明示的な承認を得て該当スレッドに返信し、解決済みにする
 
 ## 使用方法
 
@@ -59,6 +62,9 @@ Copilot のコード・ドキュメントレビューは有用ですが、すべ
    - ユーザーが修正を承認した後、コードを修正
    - **`git add` / `git commit` / `git push` は実行しない**（ユーザーが明示的に指示するまで）
    - 修正内容を確認してもらう
+   - 修正がPR上で確認できる状態になった後、該当コメントへの返信文と解決対象をユーザーに提示し、返信・解決の承認を得る。承認後に返信し、スレッドをResolved（解決済み）にする
+   - 変更がまだPRに反映されていない場合は返信・解決を行わず、ユーザーに反映後の対応が必要と伝える
+   - 不適切と判定した指摘や要確認の指摘は、修正済みとして返信・解決しない
 
 ## 判定基準
 
@@ -108,11 +114,12 @@ Copilot のコード・ドキュメントレビューは有用ですが、すべ
 
 ```bash
 gh api repos/{owner}/{repo}/pulls/{number}/comments --paginate \
-  --jq '.[] | select(.user.login == "Copilot") | {body: .body, path: .path, line: .line, position: .position}'
+  --jq '.[] | select(.user.login == "Copilot") | {id: .id, body: .body, path: .path, line: .line, position: .position}'
 ```
 
 以下の条件を満たすコメントが対象：
 - `user.login` = `Copilot`（インラインコメントでの値。`pulls/{number}/reviews` では `copilot-pull-request-reviewer[bot]`）
+- `id` : 返信対象のレビューコメントID
 - `body` : 指摘の本文（インラインコメント）
 - `path` : 対象ファイルパス
 - `line` : コメント行番号
@@ -124,6 +131,7 @@ gh api repos/{owner}/{repo}/pulls/{number}/comments --paginate \
   "user": {
     "login": "Copilot"
   },
+  "id": 123456789,
   "path": ".github/skills/evaluate-copilot-review/SKILL.md",
   "line": 42,
   "body": "指摘の本文がここに入ります"
@@ -232,6 +240,13 @@ After:
 4. **不適切な指摘への対応**
    - 却下理由を詳しく説明しない（PR に理由を記載しない）
    - 判定結果を報告するのみ
+
+5. **修正済みコメントへの返信と解決**
+   - 返信・スレッド解決はGitHub上の状態を変更するため、返信文と対象スレッドを示してユーザーの明示的な承認を得る
+   - 修正がPRに反映されていることを確認してから実施する。pushはユーザーの明示的な指示なしに行わない
+   - GraphQLの `reviewThreads` からレビューコメントIDに対応するスレッドIDを一意に特定し、`addPullRequestReviewThreadReply` で返信してから `resolveReviewThread` で解決する
+   - 返信に失敗した場合は解決せず、解決に失敗した場合は返信済み・未解決であることを報告する。成否が不明な操作を確認せずに繰り返さない
+   - 修正していない指摘、不適切な指摘、要確認の指摘は解決しない
 
 ## 実行例
 
