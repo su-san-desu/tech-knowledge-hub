@@ -12,6 +12,7 @@ description: 現在のブランチの変更をもとにPRを作成する。ブ�
 1. **現在のブランチと変更内容を把握する**
    - 現在のブランチ名を確認し、ブランチ名からIssue番号を抽出する。
    - ブランチ名のパターン：`feature/<issue番号>_<説明>` または `fix/<issue番号>_<説明>`
+   - ブランチ名がいずれのパターンにも一致しない場合やIssue番号を抽出できない場合は、番号を推測せず、ユーザーに確認して停止する。
    - 該当するIssueの内容を確認して、変更の背景と目的を理解する。
    - `git log`, `git diff` などで現在のブランチの変更内容（新規ファイル、変更、削除など）を確認する。
    - リポジトリに PR テンプレート（`.github/pull_request_template.md` や `.github/PULL_REQUEST_TEMPLATE.md` など）が存在するかを確認する。
@@ -37,7 +38,7 @@ description: 現在のブランチの変更をもとにPRを作成する。ブ�
      1. `gh --version` で CLI が使えることを確認する。未インストールの場合は作成せず、利用者に案内する。
      2. `gh auth status` で認証状態を確認する。未認証・権限不足・認証エラーの場合は作成せず、利用者に認証または権限の確認を依頼する。認証情報やトークンを表示・共有・PR本文へ記載しない。
      3. リポジトリルートで `gh repo view --json nameWithOwner,defaultBranchRef,url` を実行し、対象リポジトリと既定ブランチを確認する。複数リモートなどで対象を特定できない場合は `OWNER/REPO` を確認し、推測で作成しない。以降のコマンドでは `--repo OWNER/REPO` を明示して、別リポジトリへの誤作成を防ぐ。
-     4. 現在のブランチが既にリモートにプッシュされているか確認する。プッシュされていない場合は、ユーザーに通知して作成を進めるか確認する。
+     4. `git branch -vv` で現在のブランチにupstreamが設定されていることと、未プッシュコミットがないことを確認する。upstreamがない、または `[ahead N]` が表示される場合は作成を止め、ユーザーに状況を伝える。明示的な指示なしにブランチをpushしない。
         ```text
         git branch -vv
         ```
@@ -47,9 +48,10 @@ description: 現在のブランチの変更をもとにPRを作成する。ブ�
         ```
      6. `.github/pull_request_template.md` や `.github/PULL_REQUEST_TEMPLATE.md` が存在するかを確認する。
         ```text
-        gh api repos/{owner}/{repo}/contents/.github --jq '.[] | select(.name | contains("pull_request")) | .name' 2>/dev/null
+        gh api repos/OWNER/REPO/contents/.github --jq '.[].name | select(. == "pull_request_template.md" or . == "PULL_REQUEST_TEMPLATE.md")'
         ```
-     7. タイトルと本文を最終確認する。長文や複数行の本文は、リポジトリ外の一時ファイルにUTF-8で保存し、次の形式で作成する。
+        `OWNER/REPO` は手順3で確認した値を使う。APIコマンドが失敗した場合はエラーを報告して停止し、成功して結果が空の場合に限り該当テンプレートなしと判断する。
+     7. タイトルと本文を最終確認してユーザーに提示し、PR作成の明示的な承認を得る。承認がない場合は停止し、`gh pr create` を実行しない。承認後、長文や複数行の本文はリポジトリ外の一時ファイルにUTF-8で保存し、次の形式で作成する。
         ```text
         gh pr create --repo OWNER/REPO --title "PR title" --body-file <一時ファイルのパス> --base <ベースブランチ>
         ```
