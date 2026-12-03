@@ -15,7 +15,8 @@ description: 現在のブランチの変更をもとにPRを作成する。ブ�
    - ブランチ名がいずれのパターンにも一致しない場合やIssue番号を抽出できない場合は、番号を推測せず、ユーザーに確認して停止する。
    - 該当するIssueの内容を確認して、変更の背景と目的を理解する。
    - `git log`, `git diff` などで現在のブランチの変更内容（新規ファイル、変更、削除など）を確認する。
-   - リポジトリに PR テンプレート（`.github/pull_request_template.md` や `.github/PULL_REQUEST_TEMPLATE.md` など）が存在するかを確認する。
+   - `git status --short` で作業ツリーを確認する。staged・unstaged・未追跡の変更が1つでもある場合、PR作成を止めてユーザーに伝える。未コミット変更はPRに含まれないため、明示的な指示なしにstage・commitしない。
+   - PRテンプレートは、リポジトリルート・`docs/`・`.github/` 直下の `pull_request_template.md` と、これらの各場所にある `PULL_REQUEST_TEMPLATE/` ディレクトリ内の複数テンプレートを確認する。既存の `.github/PULL_REQUEST_TEMPLATE.md` も候補として確認する。
 
 2. **PRのタイトルと詳細を作成する**
    - **タイトル**：変更の内容が分かりやすく、Issue番号を含める形式で作成する。
@@ -30,6 +31,8 @@ description: 現在のブランチの変更をもとにPRを作成する。ブ�
        - **変更の背景・理由**：なぜこの変更が必要か
        - **検証方法**：どのようにテストして確認したか
        - **補足**：必要があれば注意点やスクリーンショットなど
+     - テンプレートを見つけたらContents APIで本文を取得し、Base64をデコードしてUTF-8として読み取る。見出し・必須項目・チェックボックスを確認してPR本文に反映する。取得またはデコードに失敗した場合は停止してエラーを報告する。
+     - 複数のテンプレートが見つかり、Issue内容から選択を一意に決められない場合は、候補を示してユーザーに選択を確認する。
      - Issue の内容と実装の関連性を明確に示す。
      - 秘密情報・認証情報を含めない。
 
@@ -46,11 +49,15 @@ description: 現在のブランチの変更をもとにPRを作成する。ブ�
         ```text
         gh pr list --repo OWNER/REPO --head <現在のブランチ名> --state all
         ```
-     6. `.github/pull_request_template.md` や `.github/PULL_REQUEST_TEMPLATE.md` が存在するかを確認する。
+     6. GitHubがサポートするすべての配置でテンプレート候補を検索する。まずリポジトリルートを一覧し、存在が確認できた `docs/` と `.github/` を一覧する。各一覧から、ルート・`docs/`・`.github/` 直下の `pull_request_template.md`、既存の `.github/PULL_REQUEST_TEMPLATE.md`、および各場所の `PULL_REQUEST_TEMPLATE/` ディレクトリ内のMarkdownファイルを候補として確認する。親一覧に存在しない任意ディレクトリは問い合わせず、ルートまたは存在確認済みディレクトリのAPIエラーは停止して報告する。
         ```text
-        gh api repos/OWNER/REPO/contents/.github --jq '.[].name | select(. == "pull_request_template.md" or . == "PULL_REQUEST_TEMPLATE.md")'
+        gh api repos/OWNER/REPO/contents --jq '.[] | {name: .name, path: .path, type: .type}'
         ```
-        `OWNER/REPO` は手順3で確認した値を使う。APIコマンドが失敗した場合はエラーを報告して停止し、成功して結果が空の場合に限り該当テンプレートなしと判断する。
+        `OWNER/REPO` は手順3で確認した値を使う。`docs/`、`.github/`、各 `PULL_REQUEST_TEMPLATE/` は親一覧で存在を確認してから一覧を取得する。すべての存在する候補場所を正常に確認し、テンプレート候補がない場合に限り、テンプレートなしとして手順2の既定構成を使う。
+        見つかったテンプレートファイルは個別にContents APIで取得し、`content` をBase64デコードしてUTF-8で読み取る。取得・デコードに失敗した場合はテンプレートなしと扱わず、エラーを報告して停止する。複数候補がある場合はIssue内容で一意に選べるか確認し、判断できなければ候補を示してユーザーに選択を求める。
+        ```text
+        gh api repos/OWNER/REPO/contents/<テンプレートのパス>?ref=<ベースブランチ> --jq '.content'
+        ```
      7. タイトルと本文を最終確認してユーザーに提示し、PR作成の明示的な承認を得る。承認がない場合は停止し、`gh pr create` を実行しない。承認後、長文や複数行の本文はリポジトリ外の一時ファイルにUTF-8で保存し、次の形式で作成する。
         ```text
         gh pr create --repo OWNER/REPO --title "PR title" --body-file <一時ファイルのパス> --base <ベースブランチ>
