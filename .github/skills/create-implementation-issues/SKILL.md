@@ -44,19 +44,13 @@ description: 実装要望を対話で明確化し、適切なGitHubイシュー�
    - 英語の説明は内容を表す短い小文字のkebab-caseにする。例: `feature/123_add-search-filter`
    - 既定ブランチをベースにする。既定ブランチを安全に特定できない場合はユーザーに確認する。
    - ブランチ作成前に同名ブランチの有無を確認する。既存ブランチを上書き・移動・削除しない。衝突した場合は作成を止め、状況を報告して相談する。
-   - ブランチ作成前に、次のコマンドでリポジトリのローカル設定を確認する。`--get` が値を返さず終了コード1になる場合は未設定を示す。2つとも未設定の場合に限り、次の設定を行う。どちらか一方でも値が設定済みなら、値を変更せずユーザーに確認する。
-     ```text
-     git config --local --get branch.autoSetupMerge
-     git config --local --get push.autoSetupRemote
-     ```
-     2つとも未設定の場合のみ実行する:
-     ```text
-     git config --local branch.autoSetupMerge simple
-     git config --local push.autoSetupRemote true
-     ```
    - `git remote -v` で対象リポジトリに対応するリモートを確認し、`git branch --remotes` で既定ブランチのリモート追跡参照が存在することを確認する。リモートを特定できない場合や参照が存在しない場合は、推測で作成せずユーザーに確認する。
    - ブランチは `git branch --no-track <ブランチ名> <確認済みリモート>/<既定ブランチ>` のように、確認済みのリモート追跡参照を使い、必ず `--no-track` を付けて作成する。付けないと upstream が既定ブランチになり、VS Codeの同期や `git push` が既定ブランチへ送られてしまう。
-   - 作成後、`git config --get branch.<ブランチ名>.merge` が空であることを確認する。`refs/heads/<既定ブランチ>` が設定されていた場合は `git branch --unset-upstream <ブランチ名>` で解除する。
+   - 作成後、次の設定値がどちらも空であることを確認する。いずれかに値がある場合は `git branch --unset-upstream <ブランチ名>` で解除し、再度確認する。
+     ```text
+     git config --get branch.<ブランチ名>.remote
+     git config --get branch.<ブランチ名>.merge
+     ```
    - 作業ツリーと現在のブランチを維持するため、ブランチを作成するだけにとどめ、checkoutやpushはしない。ユーザーから別途依頼された場合のみ行う。
 6. **結果を報告する**
    - 作成したイシューの番号・タイトル・URLと、対応するブランチ名を対応づけて報告する。
