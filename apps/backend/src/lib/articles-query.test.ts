@@ -9,9 +9,21 @@ test("always restricts to qiita and never embeds user values", () => {
       const query = buildArticlesQuery({ period, sort, page: 3 });
       assert.match(query.listSql, /WHERE source = 'qiita'/);
       assert.match(query.countSql, /WHERE source = 'qiita'/);
-      assert.deepEqual(query.listValues, [PAGE_SIZE, 2 * PAGE_SIZE]);
+      assert.deepEqual(query.listValues, [PAGE_SIZE, String(2 * PAGE_SIZE)]);
     }
   }
+});
+
+test("passes an exact OFFSET even beyond the safe integer range", () => {
+  const query = buildArticlesQuery({
+    period: "all",
+    sort: "newest",
+    page: Number.MAX_SAFE_INTEGER,
+  });
+  assert.equal(
+    query.listValues[1],
+    (BigInt(Number.MAX_SAFE_INTEGER - 1) * BigInt(PAGE_SIZE)).toString(),
+  );
 });
 
 test("applies the period to published_at", () => {
@@ -23,15 +35,18 @@ test("applies the period to published_at", () => {
 });
 
 test("orders by the metric, then published_at and source_id", () => {
-  const order = (sort: "newest" | "likes" | "stocks") =>
-    /ORDER BY (.*)\n/.exec(
-      buildArticlesQuery({ period: "all", sort, page: 1 }).listSql,
-    )?.[1];
+  const orders = (sort: "newest" | "likes" | "stocks") =>
+    [
+      ...buildArticlesQuery({ period: "all", sort, page: 1 }).listSql.matchAll(
+        /ORDER BY (.*)/g,
+      ),
+    ].map((match) => match[1]);
   const tie = "published_at DESC NULLS LAST, source_id DESC";
-  assert.equal(order("newest"), tie);
-  assert.match(order("likes") ?? "", /^COALESCE\(.*qiita_likes_count.*, 0\) DESC, /);
-  assert.match(order("stocks") ?? "", /^COALESCE\(.*qiita_stocks_count.*, 0\) DESC, /);
-  assert.ok(order("likes")?.endsWith(tie));
+  assert.deepEqual(orders("newest"), [tie, tie]);
+  const [inner, outer] = orders("likes");
+  assert.match(inner, /^COALESCE\(.*qiita_likes_count.*, 0\) DESC, /);
+  assert.equal(outer, `likes_count DESC, ${tie}`);
+  assert.equal(orders("stocks")[1], `stocks_count DESC, ${tie}`);
 });
 
 test("rejects values outside the allowed lists", () => {

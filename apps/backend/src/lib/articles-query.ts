@@ -16,11 +16,23 @@ const LIKES = "COALESCE((metadata->>'qiita_likes_count')::int, 0)";
 const STOCKS = "COALESCE((metadata->>'qiita_stocks_count')::int, 0)";
 const TIE_BREAK = "published_at DESC NULLS LAST, source_id DESC";
 
-const ORDERS: Record<Sort, string> = {
-  newest: TIE_BREAK,
-  likes: `${LIKES} DESC, ${TIE_BREAK}`,
-  stocks: `${STOCKS} DESC, ${TIE_BREAK}`,
-};
+function orders(likes: string, stocks: string): Record<Sort, string> {
+  return {
+    newest: TIE_BREAK,
+    likes: `${likes} DESC, ${TIE_BREAK}`,
+    stocks: `${stocks} DESC, ${TIE_BREAK}`,
+  };
+}
+
+// 内側のクエリは評価数の式で、外側のクエリは別名の列で並べる。
+const INNER_ORDERS = orders(LIKES, STOCKS);
+const OUTER_ORDERS = orders("likes_count", "stocks_count");
+
+// 閉じたフェンス付きコードブロック（``` または ~~~）を、先頭の切り出し前に除く。
+// 先頭の量指定子を最短一致にして、全体を最短一致で解釈させる。
+const FENCED_CODE_BLOCK =
+  "(^|\\n)[ \\t]*?([`~])\\2\\2[^\\n]*\\n(.*\\n)?[ \\t]*\\2\\2\\2[^\\n]*(?=\\n|$)";
+const CONTENT_WITHOUT_CODE = `regexp_replace(content, '${FENCED_CODE_BLOCK}', '\\1', 'g')`;
 
 export type ArticlesQuery = {
   listSql: string;
@@ -37,14 +49,22 @@ export function buildArticlesQuery(params: ArticlesParams): ArticlesQuery {
     throw new Error("Unsupported period or sort");
   }
   const where = `WHERE source = 'qiita' ${PERIOD_CONDITIONS[params.period]}`;
+  // 正規表現による加工は、ページに絞り込んだ後の行にだけ適用する。
+  // OFFSET は安全な整数の範囲を超え得るため、BigInt で計算して文字列で渡す。
+  const offset = BigInt(params.page - 1) * BigInt(PAGE_SIZE);
   return {
-    listSql: `SELECT source_id, title, left(content, ${CONTENT_HEAD_LENGTH}) AS content_head, url, tags, published_at,
-  ${LIKES} AS likes_count, ${STOCKS} AS stocks_count
-FROM tech_knowledge
-${where}
-ORDER BY ${ORDERS[params.sort]}
-LIMIT $1 OFFSET $2`,
-    listValues: [PAGE_SIZE, (params.page - 1) * PAGE_SIZE],
+    listSql: `SELECT source_id, title, left(${CONTENT_WITHOUT_CODE}, ${CONTENT_HEAD_LENGTH}) AS content_head,
+  url, tags, published_at, likes_count, stocks_count
+FROM (
+  SELECT source_id, title, content, url, tags, published_at,
+    ${LIKES} AS likes_count, ${STOCKS} AS stocks_count
+  FROM tech_knowledge
+  ${where}
+  ORDER BY ${INNER_ORDERS[params.sort]}
+  LIMIT $1 OFFSET $2
+) AS page
+ORDER BY ${OUTER_ORDERS[params.sort]}`,
+    listValues: [PAGE_SIZE, offset.toString()],
     countSql: `SELECT count(*) AS total_count FROM tech_knowledge ${where}`,
     countValues: [],
   };

@@ -36,6 +36,9 @@ type Row = {
   content?: string;
 };
 
+const longCode = "```ts\n" + "const value = 1;\n".repeat(200) + "```";
+const tildeCode = "~~~\n" + "x\n".repeat(10) + "~~~";
+
 describe("GET /api/articles with PostgreSQL", { skip: skipReason }, () => {
   let pool: Pool;
   const list = (query: string) =>
@@ -57,6 +60,8 @@ describe("GET /api/articles with PostgreSQL", { skip: skipReason }, () => {
       { id: "t1", publishedAt: hoursAgo(480) },
       { id: "t2", publishedAt: hoursAgo(480) },
       { id: "q5", publishedAt: null },
+      { id: "k1", publishedAt: hoursAgo(3000), content: `${longCode}\n\n本文の冒頭です\n\n${tildeCode}\n続き` },
+      { id: "k2", publishedAt: hoursAgo(3001), content: "```ts\nunclosed" },
       { source: "connpass", id: "c1", publishedAt: hoursAgo(1), metadata: { qiita_likes_count: 99 } },
     ];
     for (let i = 0; i < 25; i++) {
@@ -90,7 +95,7 @@ describe("GET /api/articles with PostgreSQL", { skip: skipReason }, () => {
   test("returns only qiita articles", async () => {
     const response = await list("period=all&sort=newest");
     assert.ok(!response.items.some((item) => item.id === "c1"));
-    assert.equal(response.totalCount, 32);
+    assert.equal(response.totalCount, 34);
   });
 
   test("filters by period on published_at", async () => {
@@ -118,11 +123,11 @@ describe("GET /api/articles with PostgreSQL", { skip: skipReason }, () => {
     const second = await list("period=all&page=2");
     const third = await list("period=all&page=3");
     assert.equal(first.items.length, 20);
-    assert.equal(second.items.length, 12);
+    assert.equal(second.items.length, 14);
     assert.deepEqual(third.items, []);
-    assert.equal(third.totalCount, 32);
+    assert.equal(third.totalCount, 34);
     const seen = [...first.items, ...second.items].map((item) => item.id);
-    assert.equal(new Set(seen).size, 32);
+    assert.equal(new Set(seen).size, 34);
     assert.deepEqual(await ids("period=all&page=1"), first.items.map((item) => item.id));
   });
 
@@ -138,6 +143,19 @@ describe("GET /api/articles with PostgreSQL", { skip: skipReason }, () => {
     assert.ok(!JSON.stringify(response).includes(longBody.slice(0, 200)));
   });
 
+  test("builds the excerpt after removing code blocks beyond the first 1000 characters", async () => {
+    const byId = new Map(
+      (await list("period=all&page=2")).items.map((item) => [item.id, item]),
+    );
+    assert.equal(byId.get("k1")?.excerpt, "本文の冒頭です 続き");
+    assert.equal(byId.get("k2")?.excerpt, "");
+  });
+
+  test("returns an empty page for an extremely large page number", async () => {
+    const response = await list(`period=all&page=${Number.MAX_SAFE_INTEGER}`);
+    assert.deepEqual(response.items, []);
+    assert.equal(response.totalCount, 34);
+  });
   test("returns publishedAt as null and the latest created_at", async () => {
     const response = await list("period=all&page=2");
     assert.equal(response.items.at(-1)?.publishedAt, null);
