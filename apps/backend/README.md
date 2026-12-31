@@ -31,7 +31,7 @@ GitHub Actionsの画面から手動実行することもできます。実行時
 
 このPCのDBに接続するため、次の準備が必要です。
 
-1. このPCにWindows x64のself-hosted runnerを登録し、`qiita-local-db` ラベルを付けます。
+1. このPCにWindows x64のself-hosted runnerを登録し、`techknowledge-runner` ラベルを付けます。
 2. PC、runner、Docker、DBコンテナを実行時刻に起動した状態にします。
    DBはrunnerから `localhost:5433` でアクセスできる必要があります。
 3. GitHubリポジトリのActions secretsに `DB_USER`、`DB_PASSWORD`、`DB_NAME`、

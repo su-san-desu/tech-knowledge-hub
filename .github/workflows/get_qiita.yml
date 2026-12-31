@@ -15,7 +15,7 @@ concurrency:
 
 jobs:
   fetch-qiita:
-    runs-on: [self-hosted, Windows, X64, qiita-local-db]
+    runs-on: [self-hosted, Windows, X64, techknowledge-runner]
     timeout-minutes: 30
     steps:
       - name: Check out repository
