@@ -27,6 +27,16 @@ describe('useRemoteData', () => {
     expect(result.current).toMatchObject({ status: 'success', data: 'A' })
   })
 
+  it('loadが同期的に例外を投げても、error状態になる', async () => {
+    const load = () => {
+      throw new Error('sync boom')
+    }
+    const { result } = renderHook(() => useRemoteData<string>(load))
+
+    await waitFor(() => expect(result.current.status).toBe('error'))
+    expect(result.current).toMatchObject({ error: new Error('sync boom') })
+  })
+
   it('失敗時は成功済みのデータを残し、再試行できる', async () => {
     let call = 0
     const { result, rerender } = renderHook(

@@ -63,10 +63,10 @@ describe('API client', () => {
     expect(requestedUrl(fetchMock)).toBe('/api/articles?q=react')
   })
 
-  it('空白だけのキーワードでは、pageを送る', async () => {
+  it('空白だけのキーワードは、qを送らずpageを送る', async () => {
     const fetchMock = mockFetch(Response.json({}))
     await fetchArticles({ q: '  ', page: 2 })
-    expect(requestedUrl(fetchMock)).toContain('page=2')
+    expect(requestedUrl(fetchMock)).toBe('/api/articles?page=2')
   })
 
   it('APIのエラー応答をApiErrorに変換する', async () => {

@@ -22,7 +22,8 @@ export function useRemoteData<T>(
 
   useEffect(() => {
     const controller = new AbortController()
-    load(controller.signal).then(
+    // loadが同期的に例外を投げても、失敗としてerror状態にする
+    new Promise<T>((resolve) => resolve(load(controller.signal))).then(
       (data) => {
         if (controller.signal.aborted) return
         setLastData(data)

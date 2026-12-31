@@ -100,15 +100,17 @@ export function fetchArticles(
   query: ArticlesQuery = {},
   options: RequestOptions = {},
 ): Promise<ArticlesResponse> {
+  // 空白だけのqは指定なしとして扱う
+  const hasQuery = Boolean(query.q?.trim())
   return getJson<ArticlesResponse>(
     '/articles',
     {
       period: query.period,
       sort: query.sort,
       // キーワードがあるとAPIがページ指定を受け付けない（400になる）
-      page: query.q?.trim() ? undefined : query.page,
+      page: hasQuery ? undefined : query.page,
       tags: query.tags,
-      q: query.q,
+      q: hasQuery ? query.q : undefined,
     },
     options,
   )
