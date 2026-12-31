@@ -239,6 +239,10 @@ importers:
       '@aws-sdk/client-s3':
         specifier: ^3.1162.0
         version: 3.1162.0
+    devDependencies:
+      typescript:
+        specifier: ^7.0.2
+        version: 7.0.2
 
   apps/frontend:
     dependencies:

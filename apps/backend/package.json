@@ -4,7 +4,10 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "dev": "node --import tsx --watch src/server.ts",
+    "start": "node --import tsx src/server.ts",
+    "test": "node --import tsx --test \"src/**/*.test.*\"",
+    "typecheck": "tsc --noEmit"
   },
   "keywords": [],
   "author": "",
@@ -12,5 +15,8 @@
   "type": "module",
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1162.0"
+  },
+  "devDependencies": {
+    "typescript": "^7.0.2"
   }
 }
