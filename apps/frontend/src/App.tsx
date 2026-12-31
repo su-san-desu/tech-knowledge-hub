@@ -1,121 +1,56 @@
-import { useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
 import './App.css'
+import { useSearchState } from './search/useSearchState'
+import type { Period, Sort } from './api/types'
+
+const PERIOD_LABELS: Record<Period, string> = {
+  '24h': '直近24時間',
+  '7d': '直近7日',
+  all: '全期間',
+}
+
+const SORT_LABELS: Record<Sort, string> = {
+  relevance: '関連度順',
+  newest: '新着順',
+  likes: 'いいね数順',
+  stocks: 'ストック数順',
+}
 
 function App() {
-  const [count, setCount] = useState(0)
+  const { state } = useSearchState()
 
   return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
+    <div className="app">
+      <header className="app-header">
+        <div className="app-container">
+          <h1 className="app-title">技術記事チェック</h1>
         </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.tsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
-        </button>
-      </section>
-
-      <div className="ticks"></div>
-
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
-        </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
-
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
+      </header>
+      <main className="app-main app-container">
+        <h2 className="section-title">
+          {state.favorites ? 'お気に入り' : '記事一覧'}
+        </h2>
+        <section aria-labelledby="conditions-title" className="panel">
+          <h3 id="conditions-title" className="panel-title">
+            検索条件
+          </h3>
+          <dl className="conditions">
+            <dt>キーワード</dt>
+            <dd>{state.q || '指定なし'}</dd>
+            <dt>タグ</dt>
+            <dd>{state.tags.length > 0 ? state.tags.join('、') : '指定なし'}</dd>
+            <dt>期間</dt>
+            <dd>{PERIOD_LABELS[state.period]}</dd>
+            <dt>並び順</dt>
+            <dd>{SORT_LABELS[state.sort]}</dd>
+            <dt>未読のみ</dt>
+            <dd>{state.unreadOnly ? 'はい' : 'いいえ'}</dd>
+            <dt>ページ</dt>
+            <dd>{state.page}</dd>
+          </dl>
+        </section>
+        <p className="note">記事の一覧は今後の実装で表示します。</p>
+      </main>
+    </div>
   )
 }
 
