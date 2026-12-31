@@ -116,7 +116,7 @@ export async function saveQiitaItems(
         [
           item.id,
           item.title,
-          item.body.replace(/\n/g, " "),
+          item.body,
           item.url,
           item.user.name,
           item.tags.map((tag) => tag.name),
