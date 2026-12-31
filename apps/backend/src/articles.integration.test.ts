@@ -62,6 +62,7 @@ describe("GET /api/articles with PostgreSQL", { skip: skipReason }, () => {
       { id: "q5", publishedAt: null },
       { id: "k1", publishedAt: hoursAgo(3000), content: `${longCode}\n\n本文の冒頭です\n\n${tildeCode}\n続き` },
       { id: "k2", publishedAt: hoursAgo(3001), content: "```ts\nunclosed" },
+      { id: "k3", publishedAt: hoursAgo(3002), content: "前置き\n```ts\na\n```\n中の本文\n```ts\nb\n```\n後書き" },
       { source: "connpass", id: "c1", publishedAt: hoursAgo(1), metadata: { qiita_likes_count: 99 } },
     ];
     for (let i = 0; i < 25; i++) {
@@ -95,7 +96,7 @@ describe("GET /api/articles with PostgreSQL", { skip: skipReason }, () => {
   test("returns only qiita articles", async () => {
     const response = await list("period=all&sort=newest");
     assert.ok(!response.items.some((item) => item.id === "c1"));
-    assert.equal(response.totalCount, 34);
+    assert.equal(response.totalCount, 35);
   });
 
   test("filters by period on published_at", async () => {
@@ -123,11 +124,11 @@ describe("GET /api/articles with PostgreSQL", { skip: skipReason }, () => {
     const second = await list("period=all&page=2");
     const third = await list("period=all&page=3");
     assert.equal(first.items.length, 20);
-    assert.equal(second.items.length, 14);
+    assert.equal(second.items.length, 15);
     assert.deepEqual(third.items, []);
-    assert.equal(third.totalCount, 34);
+    assert.equal(third.totalCount, 35);
     const seen = [...first.items, ...second.items].map((item) => item.id);
-    assert.equal(new Set(seen).size, 34);
+    assert.equal(new Set(seen).size, 35);
     assert.deepEqual(await ids("period=all&page=1"), first.items.map((item) => item.id));
   });
 
@@ -149,12 +150,13 @@ describe("GET /api/articles with PostgreSQL", { skip: skipReason }, () => {
     );
     assert.equal(byId.get("k1")?.excerpt, "本文の冒頭です 続き");
     assert.equal(byId.get("k2")?.excerpt, "");
+    assert.equal(byId.get("k3")?.excerpt, "前置き 中の本文 後書き");
   });
 
   test("returns an empty page for an extremely large page number", async () => {
     const response = await list(`period=all&page=${Number.MAX_SAFE_INTEGER}`);
     assert.deepEqual(response.items, []);
-    assert.equal(response.totalCount, 34);
+    assert.equal(response.totalCount, 35);
   });
   test("returns publishedAt as null and the latest created_at", async () => {
     const response = await list("period=all&page=2");

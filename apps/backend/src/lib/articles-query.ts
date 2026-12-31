@@ -29,10 +29,15 @@ const INNER_ORDERS = orders(LIKES, STOCKS);
 const OUTER_ORDERS = orders("likes_count", "stocks_count");
 
 // 閉じたフェンス付きコードブロック（``` または ~~~）を、先頭の切り出し前に除く。
-// 先頭の量指定子を最短一致にして、全体を最短一致で解釈させる。
-const FENCED_CODE_BLOCK =
-  "(^|\\n)[ \\t]*?([`~])\\2\\2[^\\n]*\\n(.*\\n)?[ \\t]*\\2\\2\\2[^\\n]*(?=\\n|$)";
-const CONTENT_WITHOUT_CODE = `regexp_replace(content, '${FENCED_CODE_BLOCK}', '\\1', 'g')`;
+// regexp_replace は最短一致を保証しないため、本文には閉じフェンス以外の行だけを許し、
+// 同種のブロックが複数あっても間の本文を消さないようにする。
+const fencedCodeBlock = (fence: string) =>
+  `(^|\\n)[ \\t]*${fence}[^\\n]*\\n(?:(?![ \\t]*${fence})[^\\n]*\\n)*[ \\t]*${fence}[^\\n]*(?=\\n|$)`;
+const CONTENT_WITHOUT_CODE = ["```", "~~~"].reduce(
+  (expression, fence) =>
+    `regexp_replace(${expression}, '${fencedCodeBlock(fence)}', '\\1', 'g')`,
+  "content",
+);
 
 export type ArticlesQuery = {
   listSql: string;
