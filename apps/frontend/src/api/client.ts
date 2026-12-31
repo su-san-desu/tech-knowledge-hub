@@ -105,7 +105,8 @@ export function fetchArticles(
     {
       period: query.period,
       sort: query.sort,
-      page: query.page,
+      // キーワードがあるとAPIがページ指定を受け付けない（400になる）
+      page: query.q?.trim() ? undefined : query.page,
       tags: query.tags,
       q: query.q,
     },
@@ -118,6 +119,8 @@ export function fetchArticlesByIds(
   ids: readonly string[],
   options: RequestOptions = {},
 ): Promise<FavoriteArticlesResponse> {
+  // idsが空だと通常の一覧を取得してしまうため、リクエストしない
+  if (ids.length === 0) return Promise.resolve({ items: [], missingIds: [] })
   return getJson<FavoriteArticlesResponse>('/articles', { ids }, options)
 }
 

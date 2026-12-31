@@ -48,6 +48,27 @@ describe('API client', () => {
     expect(requestedUrl(fetchMock)).toBe('/api/articles?ids=x1&ids=x2')
   })
 
+  it('idsが空のときはリクエストせず、空の結果を返す', async () => {
+    const fetchMock = mockFetch(Response.json({ items: [], missingIds: [] }))
+    await expect(fetchArticlesByIds([])).resolves.toEqual({
+      items: [],
+      missingIds: [],
+    })
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('キーワードがあるときはpageを送らない', async () => {
+    const fetchMock = mockFetch(Response.json({}))
+    await fetchArticles({ q: 'react', page: 2 })
+    expect(requestedUrl(fetchMock)).toBe('/api/articles?q=react')
+  })
+
+  it('空白だけのキーワードでは、pageを送る', async () => {
+    const fetchMock = mockFetch(Response.json({}))
+    await fetchArticles({ q: '  ', page: 2 })
+    expect(requestedUrl(fetchMock)).toContain('page=2')
+  })
+
   it('APIのエラー応答をApiErrorに変換する', async () => {
     mockFetch(
       Response.json(
